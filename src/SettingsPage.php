@@ -153,6 +153,14 @@ final class SettingsPage
 
         echo '<div class="wrap"><h1>' . esc_html__('OpenYacht — R2 Storage', 'openyacht-storage-r2') . '</h1>';
 
+        // Pages outside the Settings parent menu don't get options.php's
+        // automatic "Settings saved." — surface it ourselves.
+        if (! empty($_GET['settings-updated'])) {
+            add_settings_error('openyacht_r2', 'saved', __('Settings saved.', 'openyacht-storage-r2'), 'success');
+        }
+
+        settings_errors('openyacht_r2');
+
         $result = get_transient($this->testTransient());
 
         if (is_array($result)) {
