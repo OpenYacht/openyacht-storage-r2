@@ -79,6 +79,11 @@ final class SettingsPage
 
     public function registerSettings(): void
     {
+        // The Settings API saves via update_option, which would create a
+        // missing option with default autoload — make sure it exists with
+        // autoload off first (no-op when activation already created it).
+        add_option(Options::OPTION, [], '', false);
+
         register_setting(self::PAGE, Options::OPTION, [
             'type' => 'array',
             'sanitize_callback' => [$this, 'sanitize'],

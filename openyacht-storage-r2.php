@@ -43,6 +43,10 @@ add_filter('openyacht_storage_drivers', static function (array $drivers): array 
     return $drivers;
 });
 
+// Self-hosted updates run regardless of whether the core plugin is active —
+// an update may be exactly what a broken pairing needs.
+(new \OpenYacht\StorageR2\Updates())->register();
+
 add_action('plugins_loaded', static function (): void {
     if (! class_exists(\OpenYacht\Plugin::class)) {
         add_action('admin_notices', static function (): void {
@@ -60,5 +64,7 @@ add_action('plugins_loaded', static function (): void {
 });
 
 register_activation_hook(__FILE__, static function (): void {
+    // Project rule: no plugin option is ever autoloaded.
     add_option(\OpenYacht\StorageR2\Options::OPTION, [], '', false);
+    wp_set_option_autoload(\OpenYacht\StorageR2\Options::OPTION, false);
 });
