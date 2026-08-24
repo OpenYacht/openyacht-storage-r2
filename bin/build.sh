@@ -25,6 +25,7 @@ trap 'rm -rf "$STAGE"' EXIT
 echo "Staging $SLUG $VERSION ..."
 rsync -a "$PLUGIN_DIR/" "$STAGE/$SLUG/" \
     --exclude '.git/' \
+    --exclude '.github/' \
     --exclude '/vendor/' \
     --exclude '.phpunit.cache/' \
     --exclude 'tests/' \

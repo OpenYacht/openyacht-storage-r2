@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: OpenYacht core plugin issues
+    url: https://github.com/OpenYacht/openyacht-wordpress/issues
+    about: Bugs in syncing, sharing, listings, or the admin screens belong on the core plugin — this repo is only the R2 storage driver.
+  - name: Questions and support
+    url: https://github.com/OpenYacht/openyacht-wordpress/discussions
+    about: Not sure it's a bug? Setup help and how-do-I questions go to the core plugin's discussions.

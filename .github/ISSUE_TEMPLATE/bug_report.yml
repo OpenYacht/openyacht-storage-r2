@@ -1,0 +1,52 @@
+name: Bug report
+description: Something in the R2 storage driver misbehaves — reproducible, with details.
+labels: [bug]
+body:
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Before you file
+      options:
+        - label: I searched existing issues (open and closed) and this is not already reported.
+          required: true
+        - label: This is about the R2 storage driver specifically — core sync/sharing/admin bugs belong on the openyacht-wordpress repo.
+          required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Add-on and core plugin versions
+      placeholder: "openyacht-storage-r2 0.1.0, openyacht 0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: WordPress and PHP versions
+      placeholder: "WP 6.7.1, PHP 8.3"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where does it go wrong?
+      options:
+        - Writing media to the bucket (sync/import)
+        - Serving images (public URLs)
+        - Migration between local and R2
+        - Connection test / settings screen
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what actually happened. Include the connection-test result if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error output
+      description: The exact error message, HTTP status from R2, or log lines. Redact your account id, bucket name, and any credentials.
+      render: text
