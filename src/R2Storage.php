@@ -35,6 +35,11 @@ final class R2Storage implements Storage
         return $path;
     }
 
+    public function read(string $path): string
+    {
+        return $this->client->get($this->key($this->sanitize($path)));
+    }
+
     public function url(string $path): string
     {
         return $this->options->publicBaseUrl . '/' . $this->key($this->sanitize($path));

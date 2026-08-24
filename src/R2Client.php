@@ -26,6 +26,17 @@ final class R2Client
         }
     }
 
+    public function get(string $key): string
+    {
+        $response = $this->request('GET', $key);
+
+        if ($response['status'] !== 200) {
+            throw new RuntimeException("R2 GET {$key} failed with HTTP {$response['status']}.");
+        }
+
+        return $response['body'];
+    }
+
     public function exists(string $key): bool
     {
         return $this->request('HEAD', $key)['status'] === 200;
