@@ -19,6 +19,7 @@ final class SettingsPage
         add_action('admin_menu', [$this, 'addPage'], 30);
         add_action('admin_init', [$this, 'registerSettings']);
         add_action('admin_post_openyacht_r2_test', [$this, 'handleConnectionTest']);
+        add_action('admin_post_openyacht_r2_migrate', [$this, 'handleMigrate']);
     }
 
     /**
@@ -199,7 +200,106 @@ final class SettingsPage
         echo '<input type="hidden" name="action" value="openyacht_r2_test">';
         wp_nonce_field('openyacht_r2_test');
         submit_button(__('Test connection', 'openyacht-storage-r2'), 'secondary', '', false);
-        echo '</form></div>';
+        echo '</form>';
+        $this->renderMigration();
+        echo '</div>';
+    }
+
+    private function renderMigration(): void
+    {
+        echo '<hr style="margin:2em 0;">';
+        echo '<h2>' . esc_html__('Move existing images', 'openyacht-storage-r2') . '</h2>';
+        echo '<p class="description" style="max-width:640px;">' . esc_html__('Copies every cached image between the uploads folder and the bucket. Nothing in the database changes and nothing is deleted from the source — image URLs always follow the Media storage setting in OpenYacht → Settings. Already-copied files are skipped, so an interrupted run can simply be run again. For very large libraries prefer "wp openyacht media migrate" on the command line.', 'openyacht-storage-r2') . '</p>';
+
+        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:8px;">';
+        echo '<input type="hidden" name="action" value="openyacht_r2_migrate">';
+        wp_nonce_field('openyacht_r2_migrate');
+        submit_button(__('Copy local images to R2', 'openyacht-storage-r2'), 'secondary', 'direction_to_r2', false);
+        submit_button(__('Copy R2 images to local', 'openyacht-storage-r2'), 'secondary', 'direction_to_local', false);
+        echo '<label><input type="checkbox" name="switch" value="1" checked> ' . esc_html__('serve from the destination once the copy is clean', 'openyacht-storage-r2') . '</label>';
+        echo '</form>';
+    }
+
+    public function handleMigrate(): void
+    {
+        if (! current_user_can('manage_options')) {
+            wp_die(esc_html__('You do not have permission to manage these settings.', 'openyacht-storage-r2'));
+        }
+
+        check_admin_referer('openyacht_r2_migrate');
+
+        if (! class_exists(\OpenYacht\Media\Migrator::class)) {
+            $this->finishMigrate(['ok' => false, 'message' => __('The installed OpenYacht plugin is too old to migrate media from here — update it, or use "wp openyacht media migrate".', 'openyacht-storage-r2')]);
+        }
+
+        $toLocal = isset($_POST['direction_to_local']);
+        [$fromName, $toName] = $toLocal ? ['r2', 'local'] : ['local', 'r2'];
+
+        try {
+            if (function_exists('set_time_limit')) {
+                @set_time_limit(0);
+            }
+
+            $migrator = new \OpenYacht\Media\Migrator(\OpenYacht\Services::copies(), \OpenYacht\Services::copyMedia());
+            $result = $migrator->migrate(
+                \OpenYacht\Media\StorageFactory::makeFor($fromName),
+                \OpenYacht\Media\StorageFactory::makeFor($toName),
+            );
+
+            $clean = $result['failures'] === [];
+            $switched = false;
+
+            if ($clean && ! empty($_POST['switch'])) {
+                $settings = get_option(\OpenYacht\Admin\Settings::OPTION, []);
+                $settings = is_array($settings) ? $settings : [];
+
+                if (($settings['storage_driver'] ?? 'local') !== $toName) {
+                    $settings['storage_driver'] = $toName;
+                    update_option(\OpenYacht\Admin\Settings::OPTION, $settings, false);
+                    $switched = true;
+                }
+            }
+
+            $message = sprintf(
+                /* translators: 1: copied count, 2: source driver, 3: target driver, 4: skipped count, 5: failed count. */
+                __('Copied %1$d file(s) %2$s → %3$s; %4$d already present; %5$d failed.', 'openyacht-storage-r2'),
+                $result['copied'],
+                $fromName,
+                $toName,
+                $result['skipped'],
+                count($result['failures']),
+            );
+
+            if ($switched) {
+                $message .= ' ' . sprintf(
+                    /* translators: %s: target driver name. */
+                    __('Media storage now serves from %s.', 'openyacht-storage-r2'),
+                    $toName,
+                );
+            } elseif (! $clean) {
+                $firstFailure = array_key_first($result['failures']);
+                $message .= ' ' . sprintf(
+                    /* translators: 1: failing file path, 2: its error message. */
+                    __('Nothing was switched — run again to retry the failures (first: %1$s — %2$s).', 'openyacht-storage-r2'),
+                    (string) $firstFailure,
+                    $result['failures'][$firstFailure],
+                );
+            }
+
+            $this->finishMigrate(['ok' => $clean, 'message' => $message]);
+        } catch (\Throwable $exception) {
+            $this->finishMigrate(['ok' => false, 'message' => $exception->getMessage()]);
+        }
+    }
+
+    /**
+     * @param array{ok: bool, message: string} $result
+     */
+    private function finishMigrate(array $result): void
+    {
+        set_transient($this->testTransient(), $result, 300);
+        wp_safe_redirect(add_query_arg(['page' => self::PAGE], admin_url('admin.php')));
+        exit;
     }
 
     public function handleConnectionTest(): void
