@@ -120,6 +120,20 @@ final class SettingsPage
                 : $field['default'];
         }
 
+        // The S3 API endpoint only answers signed requests — saved as the
+        // public base URL it renders every image broken. Refuse it.
+        if ($clean['public_base_url'] !== '' && Options::isApiEndpoint($clean['public_base_url'])) {
+            $stored = get_option(Options::OPTION, []);
+            $clean['public_base_url'] = is_array($stored) && isset($stored['public_base_url']) && is_scalar($stored['public_base_url'])
+                ? (string) $stored['public_base_url']
+                : '';
+            add_settings_error(
+                'openyacht_r2',
+                'api-endpoint-as-public-url',
+                __('The public base URL was not saved: r2.cloudflarestorage.com is the private API endpoint and cannot serve images to visitors. Enable the bucket\'s public development URL (https://pub-….r2.dev) or connect a custom domain, and enter that instead.', 'openyacht-storage-r2'),
+            );
+        }
+
         return $clean;
     }
 
@@ -198,19 +212,34 @@ final class SettingsPage
 
         try {
             $storage = new R2Storage(Options::load());
+            $probeBody = 'OpenYacht R2 connection test';
             $probe = 'connection-test/probe-' . wp_generate_password(8, false) . '.txt';
-            $storage->write($probe, 'OpenYacht R2 connection test');
+            $storage->write($probe, $probeBody);
 
             if (! $storage->exists($probe)) {
                 throw new \RuntimeException(__('The probe object was written but a follow-up check could not find it.', 'openyacht-storage-r2'));
             }
 
+            // The API credentials working says nothing about visitors being
+            // able to load images — fetch the probe through the public base
+            // URL, unauthenticated, exactly as a browser would.
+            $publicUrl = $storage->url($probe);
+            $response = wp_remote_get($publicUrl, ['timeout' => 15]);
+            $publicOk = ! is_wp_error($response)
+                && wp_remote_retrieve_response_code($response) === 200
+                && wp_remote_retrieve_body($response) === $probeBody;
+
             $storage->delete($probe);
-            $result = ['ok' => true, 'message' => sprintf(
-                /* translators: 1: probe object URL. */
-                __('Success: wrote and removed a probe object. Its public URL would have been %1$s — open a real object at a URL like that to confirm the public base URL too.', 'openyacht-storage-r2'),
-                $storage->url($probe),
-            )];
+
+            if (! $publicOk) {
+                throw new \RuntimeException(sprintf(
+                    /* translators: 1: probe object public URL. */
+                    __('The bucket connection works, but the public base URL does not serve the probe object (%1$s). Check that the bucket\'s public development URL is enabled (or the custom domain is connected) and that the URL is entered exactly — images will render broken until it resolves.', 'openyacht-storage-r2'),
+                    $publicUrl,
+                ));
+            }
+
+            $result = ['ok' => true, 'message' => __('Success: wrote a probe object, fetched it through the public base URL like a visitor would, and removed it. The connection is fully working.', 'openyacht-storage-r2')];
         } catch (\Throwable $exception) {
             $result = ['ok' => false, 'message' => $exception->getMessage()];
         }

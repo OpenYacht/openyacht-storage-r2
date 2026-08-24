@@ -53,4 +53,17 @@ final class Options
     {
         return "{$this->accountId}.r2.cloudflarestorage.com";
     }
+
+    /**
+     * True when a URL points at R2's S3 API endpoint — which answers only
+     * signed requests, so it can never serve public image traffic. The
+     * public base URL must be the bucket's r2.dev development URL or a
+     * connected custom domain instead.
+     */
+    public static function isApiEndpoint(string $url): bool
+    {
+        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+
+        return $host === 'r2.cloudflarestorage.com' || str_ends_with($host, '.r2.cloudflarestorage.com');
+    }
 }
