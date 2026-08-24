@@ -276,6 +276,15 @@ final class SettingsPage
                     __('Media storage now serves from %s.', 'openyacht-storage-r2'),
                     $toName,
                 );
+            }
+
+            if ($clean && $result['copied'] + $result['skipped'] > 0) {
+                $message .= ' ' . sprintf(
+                    /* translators: 1: source driver name, 2: cleanup CLI command. */
+                    __('The originals still exist in %1$s — this screen never deletes anything. Once everything renders correctly, remove them with: %2$s', 'openyacht-storage-r2'),
+                    $fromName,
+                    "wp openyacht media migrate --from={$fromName} --to={$toName} --delete-source",
+                );
             } elseif (! $clean) {
                 $firstFailure = array_key_first($result['failures']);
                 $message .= ' ' . sprintf(
